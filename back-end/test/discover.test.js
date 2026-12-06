@@ -1,8 +1,28 @@
+import "dotenv/config"
 import { expect } from "chai"
 import request from "supertest"
+import mongoose from "mongoose"
 import app from "../app.js"
+import Hobby from "../models/Hobby.js"
+import Event from "../models/Event.js"
+import hobbies from "../data/hobbies.js"
+import events from "../data/events.js"
 
-describe("Discover routes", () => {
+describe("Discover routes", function () {
+  this.timeout(10000)
+
+  // connecting to a separate test database and fill it with the starting data
+  before(async () => {
+    await mongoose.connect(process.env.MONGODB_URI, { dbName: "hobbyhub_test" })
+    await Hobby.deleteMany({})
+    await Event.deleteMany({})
+    await Hobby.insertMany(hobbies)
+    await Event.insertMany(events)
+  })
+
+  after(async () => {
+    await mongoose.disconnect()
+  })
   describe("GET /api/hobbies", () => {
     it("returns a list of hobbies", async () => {
       const res = await request(app).get("/api/hobbies")
