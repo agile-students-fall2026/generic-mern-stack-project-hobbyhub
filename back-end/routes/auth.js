@@ -1,59 +1,79 @@
 import express from "express"
+import bcrypt from "bcryptjs"
+import { body, validationResult } from "express-validator"
+import User from "../models/User.js"
 
 const router = express.Router()
 
-const users = []
+router.post(
+  "/auth/register",
+  [
+    body("name").isString().trim().notEmpty(),
+    body("email").isEmail().normalizeEmail(),
+    body("password").isString().isLength({ min: 8 })
+  ],
 
-router.post("/auth/register", (req, res) => {
-  const { name, email, password } = req.body || {}
+  async (req, res) => {
+    const { password } = req.body || {}
 
-  if (
-    typeof name !== "string" ||
-    typeof email !== "string" ||
-    typeof password !== "string" ||
-    !name.trim() ||
-    !email.trim() ||
-    !password
-  ) {
-    return res.status(400).json({
-      error: "Name, email, and password are required",
-    })
-  }
+    if (typeof password === "string" && password.length < 8) {
+      return res.status(400).json({
+        error: "Password must be at least 8 characters long"
+      })
+    }
+const errors = validationResult(req)
 
-  if (password.length < 8) {
-    return res.status(400).json({
-      error: "Password must be at least 8 characters long",
-    })
-  }
-
-  const normalizedEmail = email.trim().toLowerCase()
-
-  if (users.some((user) => user.email === normalizedEmail)) {
-    return res.status(409).json({
-      error: "An account with this email already exists",
-    })
-  }
-
-  const user = {
-    id: users.length + 1,
-    name: name.trim(),
-    email: normalizedEmail,
-    password,
-  }
-
-  users.push(user)
-
-  res.status(201).json({
-    message: "Account created successfully",
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-    },
+if (!errors.isEmpty()) {
+  return res.status(400).json({
+    error: "Please provide a valid name, email, and password (at least 8 characters)"
   })
+}
+    const { name, email } = req.body || {}
+
+  try {
+    const normalizedEmail = email.trim().toLowerCase()
+
+    const existingUser = await User.findOne({ email: normalizedEmail })
+
+    if (existingUser) {
+      return res.status(409).json({
+        error: "An account with this email already exists"
+      })
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12)
+
+    const user = await User.create({
+      name: name.trim(),
+      email: normalizedEmail,
+      username: new User()._id.toString(),
+      passwordHash
+    })
+
+    return res.status(201).json({
+      message: "Account created successfully",
+      user: {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email
+      }
+    })
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        error: "An account with this email already exists"
+      })
+    }
+
+    console.error("Registration failed:", error)
+
+    return res.status(500).json({
+      error: "Unable to create account"
+    })
+  }
 })
 
-router.post("/auth/login", (req, res) => {
+router.post("/auth/login", async (req, res) => {
   const { email, password } = req.body || {}
 
   if (
@@ -67,26 +87,36 @@ router.post("/auth/login", (req, res) => {
     })
   }
 
-  const user = users.find(
-    (user) =>
-      user.email === email.trim().toLowerCase() &&
-      user.password === password
-  )
+  try {
+    const user = await User.findOne({
+      email: email.trim().toLowerCase()
+    })
 
-  if (!user) {
+  const passwordMatches = user
+    ? await bcrypt.compare(password, user.passwordHash)
+    : false
+
+  if (!user || !passwordMatches) {
     return res.status(401).json({
       error: "Invalid email or password",
     })
   }
 
-  res.json({
+  return res.status(200).json({
     message: "Login successful",
     user: {
-      id: user.id,
+      id: user._id.toString(),
       name: user.name,
-      email: user.email,
-    },
+      email: user.email
+    }
   })
+  } catch (error) {
+    console.error("Login failed:", error)
+
+    return res.status(500).json({
+      error: "Unable to log in"
+    })
+  }
 })
 
 export default router

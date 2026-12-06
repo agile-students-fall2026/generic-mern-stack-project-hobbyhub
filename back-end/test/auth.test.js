@@ -1,8 +1,22 @@
 import { expect } from "chai"
 import request from "supertest"
 import app from "../app.js"
+import mongoose from "mongoose"
+import { MongoMemoryServer } from "mongodb-memory-server"
 
 describe("Authentication API", () => {
+  let mongoServer
+
+  before(async () => {
+    mongoServer = await MongoMemoryServer.create()
+    await mongoose.connect(mongoServer.getUri())
+  })
+
+  after(async () => {
+    await mongoose.disconnect()
+    await mongoServer.stop()
+  })
+
   const testUser = {
     name: "Test User",
     email: "auth-test@example.com",
