@@ -1,17 +1,20 @@
 import express from "express"
 import hobbies from "../data/hobbies.js"
 import events from "../data/events.js"
+import Hobby from "../models/Hobby.js"
+import Event from "../models/Event.js"
 
 const router = express.Router()
 
 // all hobbies (Discover page)
-router.get("/hobbies", (req, res) => {
-  res.json(hobbies)
+router.get("/hobbies", async (req, res) => {
+  const allHobbies = await Hobby.find().select("-_id -__v").sort({ id: 1 })
+  res.json(allHobbies)
 })
 
 // one hobby (HobbyDetail page)
-router.get("/hobbies/:id", (req, res) => {
-  const hobby = hobbies.find(item => item.id === Number(req.params.id))
+router.get("/hobbies/:id", async (req, res) => {
+  const hobby = await Hobby.findOne({ id: Number(req.params.id) }).select("-_id -__v")
   if (!hobby) {
     return res.status(404).json({ error: "Hobby not found" })
   }
@@ -19,14 +22,14 @@ router.get("/hobbies/:id", (req, res) => {
 })
 
 // events for one hobby (HobbyDetail page)
-router.get("/hobbies/:id/events", (req, res) => {
-  const hobbyEvents = events.filter(item => item.hobbyId === Number(req.params.id))
+router.get("/hobbies/:id/events", async (req, res) => {
+  const hobbyEvents = await Event.find({ hobbyId: Number(req.params.id) }).select("-_id -__v").sort({ id: 1 })
   res.json(hobbyEvents)
 })
 
 // one event (EventDetail page)
-router.get("/events/:id", (req, res) => {
-  const event = events.find(item => item.id === Number(req.params.id))
+router.get("/events/:id", async (req, res) => {
+  const event = await Event.findOne({ id: Number(req.params.id) }).select("-_id -__v")
   if (!event) {
     return res.status(404).json({ error: "Event not found" })
   }
