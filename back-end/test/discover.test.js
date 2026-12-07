@@ -74,11 +74,15 @@ describe("Discover routes", function () {
     })
   })
 
-  describe("POST /api/hobbies/:id/join", () => {
-    it("confirms joining a hobby", async () => {
+    describe("POST /api/hobbies/:id/join", () => {
+    it("adds one member and saves it", async () => {
       const res = await request(app).post("/api/hobbies/1/join")
       expect(res.status).to.equal(200)
-      expect(res.body).to.deep.equal({ hobbyId: 1, joined: true })
+      expect(res.body.joined).to.equal(true)
+      expect(res.body.members).to.equal(153)
+
+      const saved = await request(app).get("/api/hobbies/1")
+      expect(saved.body.members).to.equal(153)
     })
 
     it("returns 404 when joining a hobby that does not exist", async () => {
@@ -88,15 +92,39 @@ describe("Discover routes", function () {
   })
 
   describe("POST /api/events/:id/join", () => {
-    it("confirms joining an event", async () => {
+    it("adds one to going and saves it", async () => {
       const res = await request(app).post("/api/events/3/join")
       expect(res.status).to.equal(200)
-      expect(res.body).to.deep.equal({ eventId: 3, joined: true })
+      expect(res.body.joined).to.equal(true)
+      expect(res.body.going).to.equal(6)
+
+      const saved = await request(app).get("/api/events/3")
+      expect(saved.body.going).to.equal(6)
+    })
+
+    it("returns 409 when the event is full", async () => {
+      await Event.updateOne({ id: 4 }, { going: 15 })
+      const res = await request(app).post("/api/events/4/join")
+      expect(res.status).to.equal(409)
+      expect(res.body.error).to.equal("Event is full")
     })
 
     it("returns 404 when joining an event that does not exist", async () => {
       const res = await request(app).post("/api/events/999/join")
       expect(res.status).to.equal(404)
+    })
+  })
+
+  describe("id validation", () => {
+    it("returns 400 when the id is not a number", async () => {
+      const res = await request(app).get("/api/hobbies/abc")
+      expect(res.status).to.equal(400)
+      expect(res.body.error).to.equal("id must be a positive whole number")
+    })
+
+    it("returns 400 when joining with an invalid id", async () => {
+      const res = await request(app).post("/api/events/-1/join")
+      expect(res.status).to.equal(400)
     })
   })
 })
