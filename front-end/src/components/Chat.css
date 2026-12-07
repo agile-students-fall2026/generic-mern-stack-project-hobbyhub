@@ -131,7 +131,7 @@
     flex: 1;
     flex-direction: column;
     align-items: flex-start;
-    gap: 12px;
+    gap: 14px;
     padding: 24px 20px
 }
 
@@ -143,10 +143,11 @@
 }
 
 .chat-message{
+    width: fit-content;
     max-width: 80%;
     padding: 12px 16px;
     margin: 0;
-    border-radius: 14px;
+    border-radius: 16px;
     font-size: 14px;
     line-height: 1.5;
     overflow-wrap: anywhere;
@@ -155,12 +156,15 @@
 .chat-message-theirs{
     align-self: flex-start;
     background-color: #f1eff7;
+    color: #242238;
+    border-top-left-radius: 5px;
 }
 
-.chat-mesage-mine{
+.chat-message-mine{
     align-self: flex-end;
     background-color: #7164c7;
-    color: white;
+    color: #ffffff;
+    border-top-right-radius: 5px;
 }
 
 .chat-form{
