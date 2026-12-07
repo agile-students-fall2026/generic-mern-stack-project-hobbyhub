@@ -5,6 +5,7 @@ function CreatePost() {
   const [caption, setCaption] = useState("")
   const [selectedImage, setSelectedImage] = useState("")
   const [linkedEvent, setLinkedEvent] = useState("")
+  const [imagePreview, setImagePreview] = useState("")
 
   const handlePost = async () => {
     try {
@@ -31,25 +32,57 @@ function CreatePost() {
       setCaption("")
       setSelectedImage("")
       setLinkedEvent("")
+      setImagePreview("")
       
     } catch (error) {
       console.error("Error creating post:", error)
     }
   }
 
+  function handleImageUpload(e) {
+  const file = e.target.files[0]
+
+  if (file && file.type.startsWith("image/")) {
+    const reader = new FileReader()
+
+    reader.onload = () => {
+      setImagePreview(reader.result)
+    }
+
+    reader.readAsDataURL(file)
+  }
+}
+
   return (
     <div className="create-post-page">
       <h2>Create Post</h2>
 
       <div className="photo-options">
-        <button onClick={() => setSelectedImage("https://picsum.photos/500/300")}>
+        <label className="photo-upload-button">
           Add Photo
-        </button>
+
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handleImageUpload}
+            style={{ display: "none" }}
+          />
+        </label>
 
         <button>
           Take Photo
         </button>
       </div>
+
+      {imagePreview && (
+        <div className="photo-preview">
+          <img src={imagePreview} alt="Selected photo" />
+
+          <button onClick={() => setImagePreview("")}>
+            Remove Photo
+          </button>
+        </div>
+      )}
 
       <textarea
         placeholder="Write a caption..."
