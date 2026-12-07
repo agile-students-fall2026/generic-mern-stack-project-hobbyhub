@@ -12,9 +12,12 @@ const formatProfile = user => {
         picture: {
             large: user.picture || ""
         },
-        hobbies: user.hobbies
-            .filter(hobby => hobby && hobby.name)
-            .map(hobby => hobby.name),
+        hobbies: [
+            ...user.hobbies
+                .filter(hobby => hobby && hobby.name)
+                .map(hobby => hobby.name),
+            ...(user.profileHobbies || [])
+        ],
         privacy: user.privacy
     }
 }

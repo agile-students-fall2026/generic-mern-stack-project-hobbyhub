@@ -26,11 +26,10 @@ describe("Profile routes", () => {
         await User.deleteMany({ email: testUser.email })
         await mongoose.disconnect()
     })
-    it("GET /api/profile still returns the existing mock profile", async () => {
+    it("GET /api/profile requires authentication", async () => {
         const response = await request(app).get("/api/profile")
-
-        expect(response.status).to.equal(200)
-        expect(response.body.name.first).to.equal("Vilma")
+        expect(response.status).to.equal(401)
+        expect(response.body.error).to.equal("Authorization token required")
     })
     it("GET /api/profiles/:username retrieves a profile from MongoDB", async() => {
         const response = await request (app)

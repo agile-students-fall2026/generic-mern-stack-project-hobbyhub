@@ -1,9 +1,10 @@
 import express from "express"
-import profile from "../data/profile.js"
 import multer from "multer"
 import path from "node:path"
 import User from "../models/User.js"
 import formatProfile from "../utils/formatProfile.js"
+import requireAuth from "../middleware/requireAuth.js"
+import { body, validationResult } from "express-validator"
 
 const router = express.Router()
 
@@ -26,8 +27,23 @@ const upload = multer({
         cb(null, allowedTypes.includes(file.mimetype))
     },
 })
-router.get("/profile", (req, res) => {
-    res.json(profile)
+
+router.get("/profile", requireAuth, async (req, res) => {
+    try {
+        const user = await User.findById(req.user.userId)
+            .populate("hobbies")
+        if (!user) {
+            return res.status(404).json({
+                error: "Profile not found"
+            })
+        }
+        res.json(formatProfile(user))
+    } catch (error) {
+        console.error("Failed to load profile:", error)
+        res.status(500).json({
+            error: "Unable to load profile"
+        })
+    }
 })
 
 router.get("/profiles/:username", async (req, res) => {
@@ -51,75 +67,192 @@ router.get("/profiles/:username", async (req, res) => {
     }
 })
 
-router.post("/profile/edit", (req,res)=> {
-    const{firstName, lastName, username} = req.body || {}
-    if(
-        typeof firstName !== "string" || typeof lastName !== "string" || typeof username !== "string" ||
-        !firstName.trim() || !lastName.trim() || !username.trim()
-    ) {  
-        return res.status(400).json({
-            error: "First name, last name, and username are required",
-        })
-    } 
-    profile.name.first = firstName.trim()
-    profile.name.last = lastName.trim()
-    profile.login.username = username.trim()
-    res.json(profile)
-})
-router.post("/profile/privacy", (req, res) => {
-    const{privacy} = req.body || {}
-    if(privacy !== "public" && privacy !== "private"){
-        return res.status(400).json({
-            error: "Privacy must be public or private",
-        })
-    }
-    profile.privacy = privacy
-    res.json(profile)
-})
-
-router.post("/profile/hobbies", (req, res) => {
-    const{ hobby } = req.body || {}
-    if(typeof hobby !== "string" || !hobby.trim()){
-        return res.status(400).json({
-            error: "Hobby name is required",
-        })
-    }
-    const hobbyName = hobby.trim()
-    if(profile.hobbies.includes(hobbyName)){
-        return res.status(409).json({
-            error: "Hobby already exists",
-        })
-    }
-
-    profile.hobbies.push(hobbyName)
-    res.status(201).json(profile)
-})
-
-router.delete("/profile/hobbies/:hobby", (req, res) => {
-    const index = profile.hobbies.indexOf(req.params.hobby)
-    if(index === -1){
-        return res.status(404).json({
-            error: "Hobby not found",
-        })
-    }
-    profile.hobbies.splice(index, 1)
-    res.json(profile)
-})
-
-router.post("/profile/picture", (req, res) => {
-    upload.single("picture")(req, res, err => {
-        if(err){
+router.post(
+    "/profile/edit",
+    requireAuth,
+    [
+        body("firstName").isString().trim().notEmpty(),
+        body("lastName").isString().trim().notEmpty(),
+        body("username").isString().trim().notEmpty(),
+    ],
+    async (req, res) => {
+        const errors = validationResult(req)
+        if (!errors.isEmpty()) {
             return res.status(400).json({
-                error: "Invalid image upload",
+                error: "First name, last name, and username are required"
             })
         }
-        if(!req.file){
+        try {
+            const { firstName, lastName, username } = req.body
+
+            const user = await User.findById(req.user.userId)
+
+            if (!user) {
+                return res.status(404).json({
+                    error: "Profile not found"
+                })
+            }
+            user.name = `${firstName} ${lastName}`
+            user.username = username
+            await user.save()
+            await user.populate("hobbies")
+            res.json(formatProfile(user))
+        } catch (error) {
+            if (error.code === 11000) {
+                return res.status(409).json({
+                    error: "Username already exists"
+                })
+            }
+            console.error("Failed to update profile:", error)
+            res.status(500).json({
+                error: "Unable to update profile"
+        })
+     }
+})
+
+router.post(
+    "/profile/privacy",
+    requireAuth,
+    [body("privacy").isIn(["public", "private"]),],
+    async (req, res) => {
+        const errors = validationResult(req)
+        if (!errors.isEmpty()) {
             return res.status(400).json({
-                error: "Profile picture is required",
+                error: "Privacy must be public or private"
             })
         }
-        profile.picture.large = `/uploads/${req.file.filename}`
-        res.json(profile)
+        try {
+            const user = await User.findById(req.user.userId)
+            if (!user) {
+                return res.status(404).json({
+                    error: "Profile not found"
+                })
+            }
+            user.privacy = req.body.privacy
+            await user.save()
+            await user.populate("hobbies")
+            res.json(formatProfile(user))
+        } catch (error) {
+            console.error("Failed to update privacy:", error)
+            res.status(500).json({
+                error: "Unable to update privacy"
+        })
+    }
+})
+
+
+router.post(
+    "/profile/hobbies",
+    requireAuth,
+    [body("hobby").isString().trim().notEmpty(),],
+    async (req, res) => {
+        const errors = validationResult(req)
+        if (!errors.isEmpty()) {
+            return res.status(400).json({
+                error: "Hobby name is required"
+            })
+        }
+        try {
+            const hobbyName = req.body.hobby
+            const user = await User.findById(req.user.userId)
+                .populate("hobbies")
+            if (!user) {
+                return res.status(404).json({
+                    error: "Profile not found"
+                })
+            }
+            const existingHobbies = formatProfile(user).hobbies
+            if (existingHobbies.includes(hobbyName)) {
+                return res.status(409).json({
+                    error: "Hobby already exists"
+                })
+            }
+            user.profileHobbies.push(hobbyName)
+            await user.save()
+            res.status(201).json(formatProfile(user))
+        } catch (error) {
+            console.error("Failed to add hobby:", error)
+            res.status(500).json({
+                error: "Unable to add hobby"
+        })
+    }
+})
+
+router.delete(
+    "/profile/hobbies/:hobby",
+    requireAuth,
+    async (req, res) => {
+        const hobbyName = req.params.hobby.trim()
+        if (!hobbyName) {
+            return res.status(400).json({
+                error: "Hobby name is required"
+            })
+        }
+        try {
+            const user = await User.findById(req.user.userId)
+                .populate("hobbies")
+            if (!user) {
+                return res.status(404).json({
+                    error: "Profile not found"
+                })
+            }
+            const index = user.profileHobbies.indexOf(hobbyName)
+            if (index !== -1) {
+                user.profileHobbies.splice(index, 1)
+            } else {
+                const existingHobby = user.hobbies.find(
+                    hobby => hobby && hobby.name === hobbyName
+                )
+                if (!existingHobby) {
+                    return res.status(404).json({
+                        error: "Hobby not found"
+                    })
+                }
+                user.hobbies = user.hobbies.filter(
+                    hobby => hobby && hobby.name !== hobbyName
+                )
+            }
+            await user.save()
+            await user.populate("hobbies")
+            res.json(formatProfile(user))
+        } catch (error) {
+            console.error("Failed to remove hobby:", error)
+            res.status(500).json({
+                error: "Unable to remove hobby"
+        })
+    }
+})
+
+router.post("/profile/picture", requireAuth, (req, res) => {
+    upload.single("picture")(req, res, async err => {
+        if (err) {
+            return res.status(400).json({
+                error: "Invalid image upload"
+            })
+        }
+        if (!req.file) {
+            return res.status(400).json({
+                error: "Profile picture is required"
+            })
+        }
+        try {
+            const user = await User.findById(req.user.userId)
+            if (!user) {
+                return res.status(404).json({
+                    error: "Profile not found"
+                })
+            }
+            user.picture = `/uploads/${req.file.filename}`
+            await user.save()
+            await user.populate("hobbies")
+            res.json(formatProfile(user))
+        } catch (error) {
+            console.error("Failed to update picture:", error)
+            res.status(500).json({
+                error: "Unable to update picture"
+            })
+        }
     })
 })
+
 export default router
