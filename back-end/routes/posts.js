@@ -8,7 +8,35 @@ router.get("/", (req, res) => {
 })
 
 router.post("/", (req, res) => {
-  const { username, caption, image } = req.body
+  const { username, caption, image, linkedEvent } = req.body
+
+  if (typeof username !== "string" || username.trim() === "") {
+  return res.status(400).json({
+    error: "Username is required"
+  })
+}
+
+if (typeof caption !== "string" || caption.trim() === "") {
+  return res.status(400).json({
+    error: "Caption is required"
+  })
+}
+
+if (image !== undefined && typeof image !== "string") {
+  return res.status(400).json({
+    error: "Invalid image"
+  })
+}
+
+if (
+  linkedEvent !== undefined &&
+  linkedEvent !== null &&
+  typeof linkedEvent !== "string"
+) {
+  return res.status(400).json({
+    error: "Invalid linked event"
+  })
+}
 
   const newPost = {
     id: Date.now(),

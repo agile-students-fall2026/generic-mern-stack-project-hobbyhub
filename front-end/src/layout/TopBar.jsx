@@ -3,8 +3,9 @@ import { Link } from "react-router-dom"
 const TopBar = ({ isLoggedIn }) => {
   
     const handleLogout = () => {
-    sessionStorage.removeItem("hobbyhubLoggedIn")
-    window.location.href = "/login"
+      sessionStorage.removeItem("hobbyhubToken")
+      sessionStorage.removeItem("hobbyhubLoggedIn")
+      window.location.href = "/login"
   }
   return (
     <header className="top-bar">

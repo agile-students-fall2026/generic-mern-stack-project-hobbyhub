@@ -20,14 +20,22 @@ import AppLayout from "./layout/AppLayout"
 const App = () => {
   const[user, setUser] = useState(null)
   const [profileError, setProfileError] = useState(false)
-  const [isLoggedIn] = useState(
-    () => sessionStorage.getItem("hobbyhubLoggedIn") === "true"
-  )
-  
+  const [isLoggedIn] = useState(() => 
+    sessionStorage.getItem("hobbyhubLoggedIn") === "true" &&
+    Boolean(sessionStorage.getItem("hobbyhubToken")))
+
   useEffect(() => {
-    fetch("http://localhost:3000/api/profile")
+    const token = sessionStorage.getItem("hobbyhubToken")
+    if (!token) {
+      return
+    }
+    fetch("http://localhost:3000/api/profile", {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    })
       .then(response => {
-        if(!response.ok){
+        if (!response.ok) {
           throw new Error("Failed to load profile")
         }
         return response.json()
@@ -38,6 +46,7 @@ const App = () => {
         setProfileError(true)
       })
     }, [])
+
   return(
     <Router>
             <Routes>
