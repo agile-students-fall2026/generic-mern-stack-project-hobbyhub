@@ -12,9 +12,14 @@ const Chat = () => {
     const[sendError, setSendError] = useState("")
     const[sending, setSending]=useState(false)
 
-    useEffect(() =>{
-        let active = true
-        fetch("http://localhost:3000/api/chats")
+    useEffect(() => {
+    let active = true
+    const token = sessionStorage.getItem("hobbyhubToken")
+    fetch("http://localhost:3000/api/chats", {
+        headers: {
+            Authorization: `Bearer ${token}`
+        }
+        })
         .then(response => {
             if(!response.ok){
                 throw new Error("Unable to load chats")
@@ -62,16 +67,17 @@ const Chat = () => {
             setSending(true)
             setSendError("")
             try{
+                const token = sessionStorage.getItem("hobbyhubToken")
                 const response = await fetch(
                     `http://localhost:3000/api/chats/${selectedChat.id}/messages`,
                     {
                         method: "POST",
                         headers: {
                             "Content-Type": "application/json",
+                             Authorization: `Bearer ${token}`
                         },
                         body: JSON.stringify({ text })
-                    }
-                )
+                    })
                 const data = await response.json()
                 if(!response.ok){
                     throw new Error(data.error || "Unable to send message")
@@ -202,7 +208,8 @@ const Chat = () => {
                                                 {chat.name}
                                             </span>
                                             <span className="chat-list-preview">
-                                                {chat.messages[chat.messages.length-1].text}
+                                                {chat.messages.length > 0
+                                                    ? chat.messages[chat.messages.length - 1].text : "No messages yet"}
                                             </span>
                                         </span>
                                         <span className="chat-arrow">›</span>
