@@ -2,6 +2,8 @@ import express from "express"
 import profile from "../data/profile.js"
 import multer from "multer"
 import path from "node:path"
+import User from "../models/User.js"
+import formatProfile from "../utils/formatProfile.js"
 
 const router = express.Router()
 
@@ -28,14 +30,27 @@ router.get("/profile", (req, res) => {
     res.json(profile)
 })
 
-router.get("/profiles/:username", (req, res) => {
-    if(req.params.username !== profile.login.username){
-        return res.status(404).json({
-            error: "Profile not found",
+router.get("/profiles/:username", async (req, res) => {
+    try{
+        const user = await User.findOne({
+            username: req.params.username,
+            privacy: "public"
+        }).populate("hobbies")
+
+        if(!user){
+            return res.status(404).json({
+                error: "Profile not found"
+            })
+        }
+        res.json(formatProfile(user))
+    } catch(error){
+        console.error("Failed to load profile:", error)
+        res.status(500).json({
+            error: "Unable to load profile"
         })
     }
-    res.json(profile)
 })
+
 router.post("/profile/edit", (req,res)=> {
     const{firstName, lastName, username} = req.body || {}
     if(
