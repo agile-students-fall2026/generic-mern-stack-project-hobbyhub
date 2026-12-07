@@ -16,7 +16,11 @@ function MyHobbies() {
   const [hosting, setHosting] = useState([])
 
   useEffect(() => {
-    fetch("/api/my-hobbies")
+    fetch("/api/my-hobbies", {
+      headers: {
+        Authorization: `Bearer ${sessionStorage.getItem("hobbyhubToken")}`
+      }
+    })
       .then(response => {
         if (!response.ok) {
           throw new Error("Failed to load My Hobbies")
@@ -34,7 +38,10 @@ function MyHobbies() {
   const leaveHobby = async (id) => {
     try {
       const response = await fetch(`/api/my-hobbies/${id}/leave`, {
-        method: "POST"
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${sessionStorage.getItem("hobbyhubToken")}`
+        }
       })
 
       if (!response.ok) {
@@ -52,7 +59,10 @@ function MyHobbies() {
   const leaveEvent = async (id) => {
     try {
       const response = await fetch(`/api/my-events/${id}/leave`, {
-        method: "POST"
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${sessionStorage.getItem("hobbyhubToken")}`
+        }
       })
 
       if (!response.ok) {
@@ -70,7 +80,10 @@ function MyHobbies() {
   const deleteEvent = async (id) => {
     try {
       const response = await fetch(`/api/my-events/${id}/delete`, {
-        method: "POST"
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${sessionStorage.getItem("hobbyhubToken")}`
+        }
       })
 
       if (!response.ok) {
@@ -94,7 +107,8 @@ function MyHobbies() {
       const response = await fetch(`/api/my-events/${eventToEdit.id}/edit`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionStorage.getItem("hobbyhubToken")}`
         },
 
         body: JSON.stringify({

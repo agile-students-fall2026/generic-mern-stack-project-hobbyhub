@@ -33,6 +33,7 @@ function Login() {
       }
 
       sessionStorage.setItem("hobbyhubLoggedIn", "true");
+      sessionStorage.setItem("hobbyhubToken", data.token);
       window.location.href = "/feed";
     } catch (error) {
       setError("Unable to connect to the server. Please try again.");
