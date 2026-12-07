@@ -70,4 +70,51 @@ describe("Create Post tests", () => {
     expect(response.body).to.have.property("id")
   })
 
+  it("should reject a post without a username", async () => {
+  const response = await request(app)
+    .post("/api/posts")
+    .send({
+      caption: "Testing a post",
+      image: ""
+    })
+
+  expect(response.status).to.equal(400)
+})
+
+it("should reject an empty caption", async () => {
+  const response = await request(app)
+    .post("/api/posts")
+    .send({
+      username: "testuser",
+      caption: "",
+      image: ""
+    })
+
+  expect(response.status).to.equal(400)
+})
+
+it("should reject an invalid caption type", async () => {
+  const response = await request(app)
+    .post("/api/posts")
+    .send({
+      username: "testuser",
+      caption: 123,
+      image: ""
+    })
+
+  expect(response.status).to.equal(400)
+})
+
+it("should reject an invalid image type", async () => {
+  const response = await request(app)
+    .post("/api/posts")
+    .send({
+      username: "testuser",
+      caption: "Testing a post",
+      image: 123
+    })
+
+  expect(response.status).to.equal(400)
+})
+
 })
