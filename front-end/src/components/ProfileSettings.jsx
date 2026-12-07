@@ -20,20 +20,22 @@ const ProfileSettings = ({user, onUpdateUser}) => {
         ? `${API_BASE}${user.picture.large}`
         : user.picture.large
     
-    const updateProfile = async(url, method, body) => {
+    const updateProfile = async (url, method, body) => {
+        const token = sessionStorage.getItem("hobbyhubToken")
         const options = {
             method: method,
-        }
-
-        if(body !== undefined){
-            options.headers = {
-                "Content-Type": "application/json",
+            headers: {
+                Authorization: `Bearer ${token}`
             }
+        }
+        if (body !== undefined) {
+            options.headers["Content-Type"] = "application/json"
             options.body = JSON.stringify(body)
         }
         const response = await fetch(`${API_BASE}${url}`, options)
         const data = await response.json()
-        if(!response.ok){
+
+        if (!response.ok) {
             throw new Error(data.error || "Unable to save changes")
         }
         onUpdateUser(data)
@@ -119,9 +121,11 @@ const ProfileSettings = ({user, onUpdateUser}) => {
                 `${API_BASE}/api/profile/picture`,
                 {
                     method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${sessionStorage.getItem("hobbyhubToken")}`
+                    },
                     body: formData,
-                }
-            )
+                })
             const data = await response.json()
             if(!response.ok){
                 throw new Error(data.error || "Unable to upload picture")

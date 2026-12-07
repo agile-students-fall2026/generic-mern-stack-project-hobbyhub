@@ -32,9 +32,14 @@ function Login() {
         return;
       }
 
+      if (!data.token) {
+        setError("Login failed: no token returned.");
+        return;
+      }
+      sessionStorage.setItem("hobbyhubToken", data.token);
       sessionStorage.setItem("hobbyhubLoggedIn", "true");
       window.location.href = "/feed";
-    } catch (error) {
+    } catch {
       setError("Unable to connect to the server. Please try again.");
     }
   };
