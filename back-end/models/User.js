@@ -31,6 +31,14 @@ const userSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: "Hobby"
   }],
+  joinedEvents: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Event"
+  }],
+  hostedEvents: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Event"
+  }],
   profileHobbies: {
     type: [String],
     default: []
