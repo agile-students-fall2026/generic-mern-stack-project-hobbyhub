@@ -1,11 +1,21 @@
 import express from "express"
-import events from "../data/events.js"
+import Event from "../models/Event.js"
 
 const router = express.Router()
 
-// Get all events for the Map page
-router.get("/events", (req, res) => {
-  res.json(events)
+router.get("/events", async (req, res) => {
+  try {
+    const events = await Event.find()
+      .select("-_id -__v")
+      .sort({ id: 1 })
+
+    res.json(events)
+  } catch (error) {
+    console.error("Failed to fetch map events:", error)
+    res.status(500).json({
+      error: "Unable to load events"
+    })
+  }
 })
 
 export default router
