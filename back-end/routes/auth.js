@@ -1,5 +1,6 @@
 import express from "express"
 import bcrypt from "bcryptjs"
+import jwt from "jsonwebtoken"
 import { body, validationResult } from "express-validator"
 import User from "../models/User.js"
 
@@ -50,8 +51,15 @@ if (!errors.isEmpty()) {
       passwordHash
     })
 
+    const token = jwt.sign(
+      { userId: user._id.toString() },
+      process.env.JWT_SECRET,
+      { algorithm: "HS256", expiresIn: "7d" }
+    )
+
     return res.status(201).json({
       message: "Account created successfully",
+      token,
       user: {
         id: user._id.toString(),
         name: user.name,
@@ -102,8 +110,15 @@ router.post("/auth/login", async (req, res) => {
     })
   }
 
+    const token = jwt.sign(
+      { userId: user._id.toString() },
+      process.env.JWT_SECRET,
+      { algorithm: "HS256", expiresIn: "7d" }
+    )
+
   return res.status(200).json({
     message: "Login successful",
+    token,
     user: {
       id: user._id.toString(),
       name: user.name,

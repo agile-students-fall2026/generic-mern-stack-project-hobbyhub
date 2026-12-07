@@ -3,11 +3,13 @@ import request from "supertest"
 import app from "../app.js"
 import mongoose from "mongoose"
 import { MongoMemoryServer } from "mongodb-memory-server"
+import jwt from "jsonwebtoken"
 
 describe("Authentication API", () => {
   let mongoServer
 
   before(async () => {
+    process.env.JWT_SECRET = "test-only-jwt-secret-for-auth-tests"
     mongoServer = await MongoMemoryServer.create()
     await mongoose.connect(mongoServer.getUri())
   })
@@ -68,6 +70,26 @@ describe("Authentication API", () => {
       "Password must be at least 8 characters long"
     )
   })
+  it("should return a valid JWT when registering", async () => {
+    const response = await request(app)
+        .post("/api/auth/register")
+        .send({
+        name: "JWT Test User",
+        email: "jwt-register-test@example.com",
+        password: "test12345"
+        })
+
+    expect(response.status).to.equal(201)
+    expect(response.body.token).to.be.a("string")
+
+    const decoded = jwt.verify(
+        response.body.token,
+        process.env.JWT_SECRET,
+        { algorithms: ["HS256"] }
+    )
+
+    expect(decoded.userId).to.equal(response.body.user.id)
+    })
 
   it("should log in with valid credentials", async () => {
     const res = await request(app)
@@ -81,6 +103,26 @@ describe("Authentication API", () => {
     expect(res.body.message).to.equal("Login successful")
     expect(res.body.user.email).to.equal(testUser.email)
     expect(res.body.user).to.not.have.property("password")
+  })
+
+  it("should return a valid JWT when logging in", async () => {
+    const response = await request(app)
+      .post("/api/auth/login")
+      .send({
+        email: testUser.email,
+        password: testUser.password
+      })
+
+    expect(response.status).to.equal(200)
+    expect(response.body.token).to.be.a("string")
+
+    const decoded = jwt.verify(
+      response.body.token,
+      process.env.JWT_SECRET,
+      { algorithms: ["HS256"] }
+    )
+
+    expect(decoded.userId).to.equal(response.body.user.id)
   })
 
   it("should reject an incorrect password", async () => {
