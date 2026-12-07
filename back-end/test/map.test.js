@@ -1,8 +1,36 @@
 import { expect } from "chai"
 import request from "supertest"
 import app from "../app.js"
+import mongoose from "mongoose"
+import { MongoMemoryServer } from "mongodb-memory-server"
+import Event from "../models/Event.js"
 
 describe("Map API", () => {
+  let mongoServer
+
+  before(async () => {
+    mongoServer = await MongoMemoryServer.create()
+    await mongoose.connect(mongoServer.getUri())
+        await Event.create({
+      id: 1,
+      hobbyId: 1,
+      hobby: "Bouldering",
+      title: "Test Climbing Event",
+      host: "Test Host",
+      day: "Today",
+      time: "Today 6:00 PM",
+      location: "Brooklyn Boulders",
+      going: 5,
+      capacity: 20,
+      description: "Test event for the Map"
+    })
+  })
+
+  after(async () => {
+    await mongoose.disconnect()
+    await mongoServer.stop()
+  })
+
   it("should return all events", async () => {
     const res = await request(app).get("/api/events")
 
