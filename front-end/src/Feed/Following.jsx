@@ -8,18 +8,28 @@ function Following() {
   const [searchTerm, setSearchTerm] = useState("")
 
   useEffect(() => {
-    fetch("http://localhost:3000/api/following")
-      .then((response) => response.json())
-      .then((data) => {
-        setPosts(data.posts)
-        setUpdates(data.updates)
-      })
-      .catch((error) => console.error("Error loading following:", error))
-  }, [])
-  const filteredPosts = posts.filter((post) =>
-  (post.username || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-  (post.caption || "").toLowerCase().includes(searchTerm.toLowerCase())
-)
+  const token = sessionStorage.getItem("hobbyhubToken")
+
+  fetch("http://localhost:3000/api/following", {
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  })
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error("Failed to load following")
+      }
+
+      return response.json()
+    })
+    .then((data) => {
+      setPosts(data.posts)
+      setUpdates(data.updates)
+    })
+    .catch((error) =>
+      console.error("Error loading following:", error)
+    )
+}, [])
 
   return (
     <div className="feed-page">

@@ -1,120 +1,242 @@
 import { expect } from "chai"
 import request from "supertest"
+import mongoose from "mongoose"
+import { MongoMemoryServer } from "mongodb-memory-server"
+import jwt from "jsonwebtoken"
 import app from "../app.js"
+import Post from "../models/Post.js"
+import User from "../models/User.js"
 
-describe("Feed tests", () => {
+describe("Post and Following API tests", function () {
+  this.timeout(60000)
 
-  it("should return a successful response", async () => {
-    const response = await request(app).get("/api/posts")
-    expect(response.status).to.equal(200)
-  })
+  let mongoServer
+  let token
+  let user
+  let previousSecret
 
-  it("should return an array of posts", async () => {
-    const response = await request(app).get("/api/posts")
-    expect(response.body).to.be.an("array")
-    expect(response.body.length).to.be.greaterThan(0)
-  })
+  before(async function () {
+    previousSecret = process.env.JWT_SECRET
+    process.env.JWT_SECRET = "test-only-secret"
 
-  it("should return posts with a username and caption", async () => {
-    const response = await request(app).get("/api/posts")
-    expect(response.body[0]).to.have.property("username")
-    expect(response.body[0]).to.have.property("caption")
-  })
+    mongoServer = await MongoMemoryServer.create()
+    await mongoose.connect(mongoServer.getUri())
 
-})
+    const creator = await User.create({
+      username: "creator",
+      email: "creator@example.com",
+      name: "Test Creator",
+      passwordHash: "testhash"
+    })
 
-describe("Following tests", () => {
+    user = await User.create({
+      username: "testuser",
+      email: "test@example.com",
+      name: "Test User",
+      passwordHash: "testhash",
+      following: [creator._id]
+    })
 
-  it("should return a successful response", async () => {
-    const response = await request(app).get("/api/following")
-    expect(response.status).to.equal(200)
-  })
+    token = jwt.sign(
+      { userId: user._id.toString() },
+      process.env.JWT_SECRET,
+      { algorithm: "HS256" }
+    )
 
-  it("should return following posts", async () => {
-    const response = await request(app).get("/api/following")
-    expect(response.body.posts).to.be.an("array")
-  })
-
-  it("should return creator updates", async () => {
-    const response = await request(app).get("/api/following")
-    expect(response.body.updates).to.be.an("array")
-  })
-
-})
-
-describe("Create Post tests", () => {
-
-  it("should successfully create a post", async () => {
-    const response = await request(app)
-      .post("/api/posts")
-      .send({
-        username: "testuser",
-        caption: "Testing a new post",
-        image: ""
-      })
-
-    expect(response.status).to.equal(201)
-  })
-
-  it("should return the submitted post information", async () => {
-    const response = await request(app)
-      .post("/api/posts")
-      .send({
-        username: "testuser",
-        caption: "Testing pottery",
-        image: ""
-      })
-
-    expect(response.body.username).to.equal("testuser")
-    expect(response.body.caption).to.equal("Testing pottery")
-    expect(response.body).to.have.property("id")
-  })
-
-  it("should reject a post without a username", async () => {
-  const response = await request(app)
-    .post("/api/posts")
-    .send({
-      caption: "Testing a post",
+    await Post.create({
+      username: "creator",
+      caption: "Testing pottery",
       image: ""
     })
 
-  expect(response.status).to.equal(400)
-})
-
-it("should reject an empty caption", async () => {
-  const response = await request(app)
-    .post("/api/posts")
-    .send({
-      username: "testuser",
-      caption: "",
+    await Post.create({
+      username: "otheruser",
+      caption: "Testing climbing",
       image: ""
     })
+  })
 
-  expect(response.status).to.equal(400)
-})
+  after(async function () {
+    try {
+      await mongoose.disconnect()
 
-it("should reject an invalid caption type", async () => {
-  const response = await request(app)
-    .post("/api/posts")
-    .send({
-      username: "testuser",
-      caption: 123,
-      image: ""
+      if (mongoServer) {
+        await mongoServer.stop()
+      }
+    } finally {
+      if (previousSecret === undefined) {
+        delete process.env.JWT_SECRET
+      } else {
+        process.env.JWT_SECRET = previousSecret
+      }
+    }
+  })
+
+  describe("Feed tests", () => {
+
+    it("should return a successful response", async () => {
+      const response = await request(app)
+        .get("/api/posts")
+
+      expect(response.status).to.equal(200)
     })
 
-  expect(response.status).to.equal(400)
-})
+    it("should return posts from the database", async () => {
+      const response = await request(app)
+        .get("/api/posts")
 
-it("should reject an invalid image type", async () => {
-  const response = await request(app)
-    .post("/api/posts")
-    .send({
-      username: "testuser",
-      caption: "Testing a post",
-      image: 123
+      expect(response.body).to.be.an("array")
+      expect(response.body.length).to.be.greaterThan(0)
     })
 
-  expect(response.status).to.equal(400)
-})
+    it("should return post information", async () => {
+      const response = await request(app)
+        .get("/api/posts")
+
+      expect(response.body[0]).to.have.property("id")
+      expect(response.body[0]).to.have.property("username")
+      expect(response.body[0]).to.have.property("caption")
+    })
+
+  })
+
+  describe("Following tests", () => {
+
+    it("should return a successful response", async () => {
+      const response = await request(app)
+        .get("/api/following")
+        .set("Authorization", `Bearer ${token}`)
+
+      expect(response.status).to.equal(200)
+    })
+
+    it("should only return followed users' posts", async () => {
+      const response = await request(app)
+        .get("/api/following")
+        .set("Authorization", `Bearer ${token}`)
+
+      expect(response.body.posts.length).to.equal(1)
+      expect(response.body.posts[0].username)
+        .to.equal("creator")
+    })
+
+    it("should return creator updates", async () => {
+      const response = await request(app)
+        .get("/api/following")
+        .set("Authorization", `Bearer ${token}`)
+
+      expect(response.body.updates).to.be.an("array")
+      expect(response.body.updates[0].message)
+        .to.equal("Testing pottery")
+    })
+
+    it("should reject unauthenticated requests", async () => {
+      const response = await request(app)
+        .get("/api/following")
+
+      expect(response.status).to.equal(401)
+    })
+
+  })
+
+  describe("Create Post tests", () => {
+
+    it("should successfully create a post", async () => {
+      const response = await request(app)
+        .post("/api/posts")
+        .set("Authorization", `Bearer ${token}`)
+        .send({
+          caption: "Testing a new post",
+          image: ""
+        })
+
+      expect(response.status).to.equal(201)
+      expect(response.body.username).to.equal("testuser")
+    })
+
+    it("should save the post in MongoDB", async () => {
+      const response = await request(app)
+        .post("/api/posts")
+        .set("Authorization", `Bearer ${token}`)
+        .send({
+          caption: "Testing database storage",
+          image: ""
+        })
+
+      expect(response.status).to.equal(201)
+
+      const savedPost = await Post.findById(response.body.id)
+
+      expect(savedPost).to.exist
+      expect(savedPost.caption)
+        .to.equal("Testing database storage")
+    })
+
+    it("should save linked event information", async () => {
+      const response = await request(app)
+        .post("/api/posts")
+        .set("Authorization", `Bearer ${token}`)
+        .send({
+          caption: "Pottery event",
+          linkedEvent: "pottery"
+        })
+
+      expect(response.status).to.equal(201)
+
+      const savedPost = await Post.findById(response.body.id)
+      expect(savedPost.linkedEvent).to.equal("pottery")
+    })
+
+    it("should reject an empty caption", async () => {
+      const response = await request(app)
+        .post("/api/posts")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ caption: "" })
+
+      expect(response.status).to.equal(400)
+    })
+
+    it("should reject an invalid caption type", async () => {
+      const response = await request(app)
+        .post("/api/posts")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ caption: 123 })
+
+      expect(response.status).to.equal(400)
+    })
+
+    it("should reject an invalid image type", async () => {
+      const response = await request(app)
+        .post("/api/posts")
+        .set("Authorization", `Bearer ${token}`)
+        .send({
+          caption: "Testing image",
+          image: 123
+        })
+
+      expect(response.status).to.equal(400)
+    })
+
+    it("should reject an invalid linked event", async () => {
+      const response = await request(app)
+        .post("/api/posts")
+        .set("Authorization", `Bearer ${token}`)
+        .send({
+          caption: "Testing event",
+          linkedEvent: 123
+        })
+
+      expect(response.status).to.equal(400)
+    })
+
+    it("should reject unauthenticated post creation", async () => {
+      const response = await request(app)
+        .post("/api/posts")
+        .send({ caption: "Testing authentication" })
+
+      expect(response.status).to.equal(401)
+    })
+
+  })
 
 })
