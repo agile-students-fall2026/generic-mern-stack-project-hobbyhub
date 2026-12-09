@@ -2,6 +2,8 @@ import express from "express"
 import { param, validationResult } from "express-validator"
 import Hobby from "../models/Hobby.js"
 import Event from "../models/Event.js"
+import User from "../models/User.js"
+import requireAuth from "../middleware/requireAuth.js"
 
 const router = express.Router()
 
@@ -47,28 +49,53 @@ router.get("/events/:id", validateId, async (req, res) => {
   res.json(event)
 })
 
-// join a hobby (Join buttons) - adds one to the hobby's member count
-router.post("/hobbies/:id/join", validateId, async (req, res) => {
+// join a hobby (Join buttons) - saves the hobby to the logged-in user
+router.post("/hobbies/:id/join", validateId, requireAuth, async (req, res) => {
   const hobby = await Hobby.findOne({ id: Number(req.params.id) })
   if (!hobby) {
     return res.status(404).json({ error: "Hobby not found" })
   }
-  hobby.members += 1
-  await hobby.save()
+
+  const user = await User.findById(req.user.userId)
+  if (!user) {
+    return res.status(404).json({ error: "User not found" })
+  }
+
+  // only count the join once, even if the button is clicked again
+  const alreadyJoined = user.hobbies.some(hobbyId => hobbyId.equals(hobby._id))
+  if (!alreadyJoined) {
+    user.hobbies.push(hobby._id)
+    await user.save()
+    hobby.members += 1
+    await hobby.save()
+  }
+
   res.json({ hobbyId: hobby.id, joined: true, members: hobby.members })
 })
 
-// join an event (Join button) - adds one to the event's going count if there is space
-router.post("/events/:id/join", validateId, async (req, res) => {
+// join an event (Join button) - saves the event to the logged-in user if there is space
+router.post("/events/:id/join", validateId, requireAuth, async (req, res) => {
   const event = await Event.findOne({ id: Number(req.params.id) })
   if (!event) {
     return res.status(404).json({ error: "Event not found" })
   }
-  if (event.going >= event.capacity) {
-    return res.status(409).json({ error: "Event is full" })
+
+  const user = await User.findById(req.user.userId)
+  if (!user) {
+    return res.status(404).json({ error: "User not found" })
   }
-  event.going += 1
-  await event.save()
+
+  const alreadyJoined = user.joinedEvents.some(eventId => eventId.equals(event._id))
+  if (!alreadyJoined) {
+    if (event.going >= event.capacity) {
+      return res.status(409).json({ error: "Event is full" })
+    }
+    user.joinedEvents.push(event._id)
+    await user.save()
+    event.going += 1
+    await event.save()
+  }
+
   res.json({ eventId: event.id, joined: true, going: event.going })
 })
 
