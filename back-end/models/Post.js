@@ -17,10 +17,26 @@ const postSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+
   liked: {
-    type: Boolean,
-    default: false
+  type: Boolean,
+  default: false
+},
+comments: [{
+  username: {
+    type: String,
+    required: true
+  },
+  text: {
+    type: String,
+    required: true
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now
   }
+}]
+
 }, { timestamps: true })
 
 const Post = mongoose.model("Post", postSchema)
