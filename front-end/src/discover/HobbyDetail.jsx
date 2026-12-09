@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import axios from "axios"
+import authHeaders from "./authHeaders"
 import "./HobbyDetail.css"
 
 const HobbyDetail = () => {
@@ -11,17 +12,33 @@ const HobbyDetail = () => {
 
      useEffect(() => {
     axios(`/api/hobbies/${id}`).then(response => setHobby(response.data))
-    axios(`/api/hobbies/${id}/events`).then(response => setEvents(response.data))
+        axios(`/api/hobbies/${id}/events`).then(response => setEvents(response.data))
+    // check whether the logged-in user has already joined this hobby
+    axios("/api/my-hobbies", authHeaders())
+      .then(response => {
+        const joinedIds = response.data.joinedHobbies.map(item => item.id)
+        setJoined(joinedIds.includes(Number(id)))
+      })
+      .catch(error => console.error(error))
   }, [id])
 
   const handleJoin = () => {
     if (joined) {
-      setJoined(false)
+      axios
+        .post(`/api/my-hobbies/${hobby.id}/leave`, {}, authHeaders())
+        .then(() => {
+          setJoined(false)
+          setHobby({ ...hobby, members: hobby.members - 1 })
+        })
+        .catch(error => console.error(error))
       return
     }
     axios
-      .post(`/api/hobbies/${hobby.id}/join`)
-      .then(response => setJoined(response.data.joined))
+      .post(`/api/hobbies/${hobby.id}/join`, {}, authHeaders())
+      .then(response => {
+        setJoined(true)
+        setHobby({ ...hobby, members: response.data.members })
+      })
       .catch(error => console.error(error))
   }
 

@@ -1,22 +1,7 @@
-import { useState } from "react"
 import { Link } from "react-router-dom"
-import axios from "axios"
 import "./HobbyCard.css"
 
-const HobbyCard = ({ hobby }) => {
-  const [joined, setJoined] = useState(false)
-
-  const handleJoin = () => {
-    if (joined) {
-      setJoined(false)
-      return
-    }
-    axios
-      .post(`/api/hobbies/${hobby.id}/join`)
-      .then(response => setJoined(response.data.joined))
-      .catch(error => console.error(error))
-  }
-
+const HobbyCard = ({ hobby, joined, onJoin }) => {
   return (
     <article className="hobby-card">
       <Link className="hobby-card-link" to={`/hobbies/${hobby.id}`}>
@@ -30,7 +15,7 @@ const HobbyCard = ({ hobby }) => {
       </Link>
       <button
         className={joined ? "hobby-card-button-joined" : "hobby-card-button"}
-        onClick={handleJoin}
+        onClick={onJoin}
       >
         {joined ? "Joined" : "Join"}
       </button>

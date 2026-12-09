@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useParams, useLocation } from "react-router-dom"
 import axios from "axios"
+import authHeaders from "./authHeaders"
 import "./EventDetail.css"
 
 const EventDetail = () => {
@@ -8,20 +9,44 @@ const EventDetail = () => {
   const location = useLocation()
   const [event, setEvent] = useState(null)
   const [joined, setJoined] = useState(false)
+  const [message, setMessage] = useState("")
 
     useEffect(() => {
-    axios(`/api/events/${id}`).then(response => setEvent(response.data))
+       axios(`/api/events/${id}`).then(response => setEvent(response.data))
+    // check whether the logged-in user has already joined this event
+    axios("/api/my-hobbies", authHeaders())
+      .then(response => {
+        const joinedIds = response.data.upcomingEvents.map(item => item.id)
+        setJoined(joinedIds.includes(Number(id)))
+      })
+      .catch(error => console.error(error))
   }, [id])
 
   const handleJoin = () => {
+    setMessage("")
     if (joined) {
-      setJoined(false)
+      axios
+        .post(`/api/my-events/${event.id}/leave`, {}, authHeaders())
+        .then(() => {
+          setJoined(false)
+          setEvent({ ...event, going: event.going - 1 })
+        })
+        .catch(error => console.error(error))
       return
     }
     axios
-      .post(`/api/events/${event.id}/join`)
-      .then(response => setJoined(response.data.joined))
-      .catch(error => console.error(error))
+      .post(`/api/events/${event.id}/join`, {}, authHeaders())
+      .then(response => {
+        setJoined(true)
+        setEvent({ ...event, going: response.data.going })
+      })
+      .catch(error => {
+        if (error.response?.status === 409) {
+          setMessage("This event is full")
+        } else {
+          console.error(error)
+        }
+      })
   }
 
   if (!event) {
@@ -73,6 +98,8 @@ const EventDetail = () => {
       >
         {joined ? "Joined" : "Join event"}
       </button>
+            {message !== "" && <p className="event-detail-message">{message}</p>}
+      
     </main>
   )
 }
