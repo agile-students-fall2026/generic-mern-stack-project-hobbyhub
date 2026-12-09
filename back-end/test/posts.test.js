@@ -239,4 +239,79 @@ describe("Post and Following API tests", function () {
 
   })
 
+  describe("Comment tests", () => {
+
+  it("should save a comment to a post", async () => {
+    const post = await Post.create({
+      username: "creator",
+      caption: "Testing comments"
+    })
+
+    const response = await request(app)
+      .post(`/api/posts/${post.id}/comments`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "Great post!" })
+
+    expect(response.status).to.equal(201)
+
+    const savedPost = await Post.findById(post.id)
+
+    expect(savedPost.comments[0].text)
+      .to.equal("Great post!")
+
+    expect(savedPost.comments[0].username)
+      .to.equal("testuser")
+  })
+
+  it("should reject an empty comment", async () => {
+    const post = await Post.create({
+      username: "creator",
+      caption: "Testing validation"
+    })
+
+    const response = await request(app)
+      .post(`/api/posts/${post.id}/comments`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "" })
+
+    expect(response.status).to.equal(400)
+  })
+
+  it("should reject unauthenticated comments", async () => {
+    const post = await Post.create({
+      username: "creator",
+      caption: "Testing authentication"
+    })
+
+    const response = await request(app)
+      .post(`/api/posts/${post.id}/comments`)
+      .send({ text: "Testing comment" })
+
+    expect(response.status).to.equal(401)
+  })
+
+  it("should return saved comments in the feed", async () => {
+    const post = await Post.create({
+      username: "creator",
+      caption: "Testing saved comments",
+      comments: [{
+        username: "testuser",
+        text: "Looks fun!"
+      }]
+    })
+
+    const response = await request(app)
+      .get("/api/posts")
+
+    const savedPost = response.body.find(
+      (item) => item.id === post.id
+    )
+
+    expect(response.status).to.equal(200)
+    expect(savedPost.comments[0].text)
+      .to.equal("Looks fun!")
+  })
+
+})
+
 })

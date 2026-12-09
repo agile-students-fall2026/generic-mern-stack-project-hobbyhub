@@ -77,4 +77,55 @@ router.post("/", requireAuth, async (req, res) => {
   }
 })
 
+router.post("/:id/comments", requireAuth, async (req, res) => {
+  const { text } = req.body || {}
+
+  if (typeof text !== "string" || text.trim() === "") {
+    return res.status(400).json({
+      error: "Comment is required"
+    })
+  }
+
+  if (!/^[a-fA-F0-9]{24}$/.test(req.params.id)) {
+    return res.status(400).json({
+      error: "Invalid post ID"
+    })
+  }
+
+  try {
+    const user = await User.findById(req.user.userId)
+
+    if (!user) {
+      return res.status(401).json({
+        error: "User not found"
+      })
+    }
+
+    const post = await Post.findByIdAndUpdate(
+      req.params.id,
+      {
+        $push: {
+          comments: {
+            username: user.username,
+            text: text.trim()
+          }
+        }
+      },
+      { new: true, runValidators: true }
+    )
+
+    if (!post) {
+      return res.status(404).json({
+        error: "Post not found"
+      })
+    }
+
+    res.status(201).json(post.comments)
+  } catch (error) {
+    res.status(500).json({
+      error: "Error adding comment"
+    })
+  }
+})
+
 export default router
