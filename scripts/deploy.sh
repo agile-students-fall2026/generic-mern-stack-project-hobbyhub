@@ -1,3 +1,9 @@
+#!/usr/bin/env bash
+# Deploys the latest master to the Droplet using Docker Compose.
+# Run on the Droplet: bash /home/deploy/hobbyhub/scripts/deploy.sh
+# (The CD workflow in .github/workflows/cd.yml runs this automatically.)
+
+# stop at the first error, and treat unset variables and failed pipes as errors
 set -euo pipefail
 
 APP_DIR="/home/deploy/hobbyhub"
